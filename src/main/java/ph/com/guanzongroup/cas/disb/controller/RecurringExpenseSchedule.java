@@ -10,14 +10,14 @@ import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javafx.application.Platform;
-import org.guanzon.appdriver.agent.ShowDialogFX;
-import org.guanzon.appdriver.agent.services.Parameter;
-import org.guanzon.appdriver.base.GuanzonException;
-import org.guanzon.appdriver.base.MiscUtil;
-import org.guanzon.appdriver.base.SQLUtil;
-import org.guanzon.appdriver.constant.EditMode;
-import org.guanzon.appdriver.constant.Logical;
-import org.guanzon.appdriver.constant.RecordStatus;
+import ph.com.guanzongroup.appdriver.agent.ShowDialogFX;
+import ph.com.guanzongroup.appdriver.agent.services.Parameter;
+import ph.com.guanzongroup.appdriver.base.GuanzonException;
+import ph.com.guanzongroup.appdriver.base.MiscUtil;
+import ph.com.guanzongroup.appdriver.base.SQLUtil;
+import ph.com.guanzongroup.appdriver.constant.EditMode;
+import ph.com.guanzongroup.appdriver.constant.Logical;
+import ph.com.guanzongroup.appdriver.constant.RecordStatus;
 import ph.com.guanzongroup.cas.param.controller.Branch;
 import ph.com.guanzongroup.cas.param.controller.Company;
 import ph.com.guanzongroup.cas.param.controller.Department;
@@ -483,7 +483,7 @@ public class RecurringExpenseSchedule extends Parameter{
      * @return 
      * @throws CloneNotSupportedException 
      * @throws java.sql.SQLException 
-     * @throws org.guanzon.appdriver.base.GuanzonException 
+     * @throws ph.com.guanzongroup.appdriver.base.GuanzonException 
      */
     public JSONObject ReloadData(int row, boolean status) throws CloneNotSupportedException, SQLException, GuanzonException{
         poJSON = new JSONObject();
