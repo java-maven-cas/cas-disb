@@ -33,6 +33,47 @@ public class DisbursementControllersTest {
     }
 
     @Test
+    public void cashTransactionsAreNewOnEachCall() throws Exception {
+        DisbursementControllers lo = controllers();
+        assertNotNull(lo.CashAdvance());
+        assertNotSame(lo.CashAdvance(), lo.CashAdvance());
+        assertNotSame(lo.CashLiquidation(), lo.CashLiquidation());
+        assertNotSame(lo.CashDisbursement(), lo.CashDisbursement());
+        assertNotSame(lo.PettyCashDisbursement(), lo.PettyCashDisbursement());
+    }
+
+    @Test
+    public void cashControllersWithoutTheDriverAreNull() throws Exception {
+        DisbursementControllers lo = new DisbursementControllers(null, null);
+        assertNull(lo.CashAdvance());
+        assertNull(lo.CashLiquidation());
+        assertNull(lo.CashDisbursement());
+        assertNull(lo.PettyCashDisbursement());
+        assertNull(lo.CashFund());
+        assertNull(lo.PettyCash());
+        assertNull(lo.ReplenishmentRequest());
+        assertNull(lo.RecurringExpense());
+        assertNull(lo.RecurringExpenseSchedule());
+        DisbursementModels loModels = new DisbursementModels(null);
+        assertNull(loModels.CashAdvanceMaster());
+        assertNull(loModels.CashFund());
+        assertNull(loModels.PettyCashMaster());
+        assertNull(loModels.Replenishment_Request());
+    }
+
+    @Test
+    public void screensKeepOneTransaction() throws Exception {
+        GRiderCAS loDriver = mock(GRiderCAS.class);
+        when(loDriver.getBranchCode()).thenReturn("M001");
+        ph.com.guanzongroup.cas.disb.ui.DisbursementScreenControllers lo = new ph.com.guanzongroup.cas.disb.ui.DisbursementScreenControllers(loDriver, null);
+        assertNotNull(lo.CashAdvance());
+        org.junit.Assert.assertSame(lo.CashAdvance(), lo.CashAdvance());
+        org.junit.Assert.assertSame(lo.CashDisbursement(), lo.CashDisbursement());
+        org.junit.Assert.assertSame(lo.PettyCashDisbursement(), lo.PettyCashDisbursement());
+        org.junit.Assert.assertSame(lo.CashLiquidation(), lo.CashLiquidation());
+    }
+
+    @Test
     public void fundControllersComeFromCasFund() throws Exception {
         DisbursementControllers lo = controllers();
         assertNotNull(lo.PaymentRequest());

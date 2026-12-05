@@ -19,6 +19,25 @@ import ph.com.guanzongroup.cas.disb.model.Model_Check_Deposit_Master;
 import ph.com.guanzongroup.cas.disb.model.Model_Check_Deposit_Detail;
 import ph.com.guanzongroup.cas.disb.model.Model_Journal_Master_Proposal;
 import ph.com.guanzongroup.cas.disb.model.Model_Journal_Detail_Proposal;
+import ph.com.guanzongroup.cas.disb.model.Model_Cash_Advance;
+import ph.com.guanzongroup.cas.disb.model.Model_Cash_Advance_Detail;
+import ph.com.guanzongroup.cas.disb.model.Model_PettyCash;
+import ph.com.guanzongroup.cas.disb.model.Model_Cash_Fund;
+import ph.com.guanzongroup.cas.disb.model.Model_Cash_Disbursement;
+import ph.com.guanzongroup.cas.disb.model.Model_Cash_Disbursement_Detail;
+import ph.com.guanzongroup.cas.disb.model.Model_PettyCash_Disbursement;
+import ph.com.guanzongroup.cas.disb.model.Model_PettyCash_Disbursement_Detail;
+import ph.com.guanzongroup.cas.disb.model.Model_Cash_Fund_Ledger;
+import ph.com.guanzongroup.cas.disb.model.Model_PettyCashLedger;
+import ph.com.guanzongroup.cas.disb.model.Model_Replenishment_Request;
+import ph.com.guanzongroup.cas.fund.model.Model_Recurring_Expense;
+import ph.com.guanzongroup.cas.fund.model.Model_Recurring_Expense_Schedule;
+import ph.com.guanzongroup.cas.disb.model.Model_Check_Printing_Request_Master;
+import ph.com.guanzongroup.cas.disb.model.Model_Check_Printing_Request_Detail;
+import ph.com.guanzongroup.cas.disb.model.Model_Check_Release_Master;
+import ph.com.guanzongroup.cas.disb.model.Model_Check_Release_Detail;
+import ph.com.guanzongroup.cas.disb.model.Model_Check_Transfer_Master;
+import ph.com.guanzongroup.cas.disb.model.Model_Check_Transfer_Detail;
 import ph.com.guanzongroup.cas.fund.model.Model_Payee;
 import ph.com.guanzongroup.cas.fund.model.Model_Recurring_Issuance;
 import ph.com.guanzongroup.cas.fund.model.Model_Particular;
@@ -159,6 +178,84 @@ public class DisbursementModels {
     /** From cas-fund. */
     public Model_Recurring_Issuance Recurring_Issuance() {
         return new FundModels(poGRider).Recurring_Issuance();
+    }
+
+    public Model_Cash_Advance CashAdvanceMaster() {
+        return init(new Model_Cash_Advance(), "Model_CashAdvance", "CashAdvance");
+    }
+
+    public Model_Cash_Advance_Detail CashAdvanceDetail() {
+        return init(new Model_Cash_Advance_Detail(), "Model_CashAdvance_Detail", "CashAdvance_Detail");
+    }
+
+    public Model_PettyCash PettyCashMaster() {
+        return init(new Model_PettyCash(), "Model_PettyCash", "PettyCash");
+    }
+
+    public Model_Cash_Fund CashFund() {
+        return init(new Model_Cash_Fund(), "Model_CashFund", "CashFund");
+    }
+
+    public Model_Cash_Disbursement CashDisbursementMaster() {
+        return init(new Model_Cash_Disbursement(), "Model_Cash_Disbursement", "Cash_Disbursement");
+    }
+
+    public Model_Cash_Disbursement_Detail CashDisbursementDetail() {
+        return init(new Model_Cash_Disbursement_Detail(), "Model_Cash_Disbursement_Detail", "Cash_Disbursement_Detail");
+    }
+
+    public Model_PettyCash_Disbursement PettyCashDisbursementMaster() {
+        return init(new Model_PettyCash_Disbursement(), "Model_PettyCash_Disbursement", "PettyCash_Disbursement");
+    }
+
+    public Model_PettyCash_Disbursement_Detail PettyCashDisbursementDetail() {
+        return init(new Model_PettyCash_Disbursement_Detail(), "Model_PettyCash_Disbursement_Detail", "PettyCash_Disbursement_Detail");
+    }
+
+    public Model_Cash_Fund_Ledger CashFundLedger() {
+        return init(new Model_Cash_Fund_Ledger(), "Model_CashFund_Ledger", "CashFund_Ledger");
+    }
+
+    public Model_PettyCashLedger PettyCashFundLedger() {
+        return init(new Model_PettyCashLedger(), "Model_PettyCash_Ledger", "PettyCash_Ledger");
+    }
+
+    public Model_Replenishment_Request Replenishment_Request() {
+        return init(new Model_Replenishment_Request(), "Model_Replenishment_Request", "Replenishment_Request");
+    }
+
+    public Model_Check_Printing_Request_Master CheckPrintingRequestMaster() {
+        return init(new Model_Check_Printing_Request_Master(), "Model_Check_Printing_Request_Master", "Check_Printing_Request_Master");
+    }
+
+    public Model_Check_Printing_Request_Detail CheckPrintingRequestDetail() {
+        return init(new Model_Check_Printing_Request_Detail(), "Model_Check_Printing_Request_Detail", "Check_Printing_Request_Detail");
+    }
+
+    public Model_Check_Release_Master CheckReleaseMaster() {
+        return init(new Model_Check_Release_Master(), "Model_Check_Release_Master", "Check_Release_Master");
+    }
+
+    public Model_Check_Release_Detail CheckReleaseDetail() {
+        return init(new Model_Check_Release_Detail(), "Model_Check_Release_Detail", "Check_Release_Detail");
+    }
+
+    public Model_Check_Transfer_Master CheckTransferMaster() {
+        return init(new Model_Check_Transfer_Master(), "Model_Check_Transfer_Master", "Check_Transfer_Master");
+    }
+
+    public Model_Check_Transfer_Detail CheckTransferDetail() {
+        return init(new Model_Check_Transfer_Detail(), "Model_Check_Transfer_Detail", "Check_Transfer_Detail");
+    }
+
+    /** From cas-fund. */
+    public Model_Recurring_Expense Recurring_Expense() {
+        return new FundModels(poGRider).Recurring_Expense();
+    }
+
+    /** From cas-fund. */
+    public Model_Recurring_Expense_Schedule Recurring_Expense_Schedule() {
+        return new FundModels(poGRider).Recurring_Expense_Schedule();
     }
 
     /** From cas-param. */

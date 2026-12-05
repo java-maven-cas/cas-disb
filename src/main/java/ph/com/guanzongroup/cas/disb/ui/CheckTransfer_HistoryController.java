@@ -1,0 +1,767 @@
+package ph.com.guanzongroup.cas.disb.ui;
+
+
+import org.guanzon.appdriver.agent.screen.ScreenFooter;
+import org.guanzon.appdriver.agent.screen.ScreenAccess;
+import org.guanzon.appdriver.agent.screen.ScreenInterface;
+import java.net.URL;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.ResourceBundle;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import javafx.application.Platform;
+import javafx.beans.value.ChangeListener;
+import javafx.beans.value.ObservableValue;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.concurrent.Task;
+import javafx.event.ActionEvent;
+import javafx.fxml.FXML;
+import javafx.fxml.Initializable;
+import javafx.geometry.Pos;
+import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.DatePicker;
+import javafx.scene.control.Label;
+import javafx.scene.control.ProgressIndicator;
+import javafx.scene.control.SelectionMode;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
+import javafx.scene.control.cell.PropertyValueFactory;
+import static javafx.scene.input.KeyCode.DOWN;
+import static javafx.scene.input.KeyCode.ENTER;
+import static javafx.scene.input.KeyCode.F3;
+import static javafx.scene.input.KeyCode.TAB;
+import static javafx.scene.input.KeyCode.UP;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.AnchorPane;
+import javafx.scene.layout.StackPane;
+import javafx.util.Pair;
+import org.guanzon.appdriver.agent.ShowMessageFX;
+import org.guanzon.appdriver.base.GRiderCAS;
+import org.guanzon.appdriver.base.LogWrapper;
+import org.guanzon.appdriver.constant.EditMode;
+import org.guanzon.appdriver.base.GuanzonException;
+import org.guanzon.appdriver.base.MiscUtil;
+import org.guanzon.appdriver.base.SQLUtil;
+import org.guanzon.appdriver.constant.UserRight;
+import org.json.simple.JSONObject;
+import ph.com.guanzongroup.cas.disb.status.CheckTransferStatus;
+
+import ph.com.guanzongroup.cas.disb.ui.model.ModelTableDetail;
+import ph.com.guanzongroup.cas.disb.ui.model.ModelTableMain;
+import ph.com.guanzongroup.cas.disb.ui.utility.CustomCommonUtil;
+import ph.com.guanzongroup.cas.disb.ui.utility.JFXUtil;
+
+/**
+ * FXML Controller class
+ *
+ * @author User
+ */
+public class CheckTransfer_HistoryController implements Initializable, ScreenInterface {
+
+    /** cas-app's "close this tab" (integsys used unloadForm). */
+    private Runnable poOnClose;
+
+    @Override
+    public void setOnClose(Runnable foOnClose) {
+        poOnClose = foOnClose;
+    }
+
+    /** Closes the screen: cas-app's tab, else the window it is in. */
+    private void closeScreen(javafx.scene.Node foNode) {
+        if (poOnClose != null) {
+            poOnClose.run();
+        } else if (foNode.getScene() != null) {
+            ((javafx.stage.Stage) foNode.getScene().getWindow()).close();
+        }
+    }
+    
+    private GRiderCAS poApp;
+    private DisbursementScreenControllers poGLControllers;
+    private String psFormName = "Payment Request";
+    private LogWrapper logWrapper;
+    private int pnEditMode;
+    private JSONObject poJSON;
+    private String psIndustryID = "";
+    private String psCompanyID = "";
+    private String psCategoryID = "";
+    
+    private int pnTblMainRow = -1;
+    private int pnTblMain_Page = 50;
+    private TextField activeField;
+    private String prevPayee = "";
+    private final Map<String, List<String>> highlightedRowsMain = new HashMap<>();
+    List<Pair<String, String>> plOrderNoPartial = new ArrayList<>();
+    List<Pair<String, String>> plOrderNoFinal = new ArrayList<>();
+    
+    private int pnSelectedDetail = 0;
+    private String psActiveField = "";
+    
+    private ObservableList<ModelTableMain> main_data = FXCollections.observableArrayList();
+    private ObservableList<ModelTableDetail> detail_data = FXCollections.observableArrayList();
+    
+    
+    @FXML
+    private CheckBox cbReverse,cbIsReceived;
+    @FXML
+    private AnchorPane AnchorMain, apBrowse, apMaster, apDetail, apButton, apTransaction;
+
+    @FXML
+    private TextField tfSearchDestination, tfSearchTransNo, tfTransactionNo,
+            tfDestination, tfDepartment, tfTotal, tfPayee,
+            tfBank, tfCheckAmount, tfCheckTransNo,
+            tfCheckNo, tfNote;
+
+    @FXML
+    private DatePicker dpSearchTransactionDate, dpTransactionDate, dpCheckDate;
+
+    @FXML
+    private Label lblSource, lblStatus;
+
+    @FXML
+    private Button btnClose, btnBrowse, btnPrint,btnHistory;
+
+    @FXML
+    private TextArea taRemarks;
+    
+    @FXML
+    private TableView<ModelTableDetail> tblViewDetails;
+    
+    @FXML
+    private TableColumn<ModelTableDetail, String> tblColDetailNo, tblColDetailReference, tblColDetailPayee, tblColDetailBank,
+            tblColDetailDate, tblColDetailCheckNo, tblColDetailCheckAmount;
+
+    @FXML
+    private TableView<ModelTableMain> tblViewMaster;
+
+    @FXML
+    private TableColumn<ModelTableMain, String> tblColNo, tblColTransNo,
+            tblColTransDate, tblColCheckNo, tblColCheckAmount;
+    
+   
+    @Override
+    public void setGRider(GRiderCAS foValue) {
+        poApp = foValue;
+        JFXUtil.setApplicationDriver(foValue); //integsys' JFXUtil read GUI.oApp
+    }
+
+    @Override
+    public void setIndustryID(String fsValue) {
+        psIndustryID = fsValue;
+    }
+
+    @Override
+    public void setCompanyID(String fsValue) {
+        psCompanyID = fsValue;
+    }
+
+    @Override
+    public void setCategoryID(String fsValue) {
+        psCategoryID = fsValue;
+    }
+
+    /**
+     * Initializes the controller class.
+     */
+    @Override
+    public void initialize(URL url, ResourceBundle rb) {
+        ClearAll();
+        initializeObject();
+        initButtonsClickActions();
+        initTableDetail();
+        initTableOnClick();
+        initCheckBox();        
+        initFields();
+    }
+    
+    /**
+     * Initializes the TBJ controller and transaction objects.
+     */
+    private void initializeObject() {
+        try {
+            LogWrapper logwrapr = new LogWrapper("CAS", System.getProperty("sys.default.path.temp") + "cas-error.log");
+            poGLControllers = new DisbursementScreenControllers(poApp, logwrapr);
+            poGLControllers.CheckTransfers().setTransactionStatus("0123456");
+            poJSON = poGLControllers.CheckTransfers().InitTransaction();
+            if (!"success".equals(poJSON.get("result"))) {
+                ShowMessageFX.Warning((String) poJSON.get("message"), psFormName, null);
+            }
+            poGLControllers.CheckTransfers().Master().setIndustryId(psIndustryID);
+            poGLControllers.CheckTransfers().Master().setCompany(psCompanyID);
+            ScreenFooter.showCompany(lblSource, poApp, psCompanyID);
+        } catch (Exception ex) {
+            Logger.getLogger(CheckTransfer_HistoryController.class.getName()).log(Level.SEVERE, null, ex);
+            ShowMessageFX.Error(ex.getMessage(), psFormName, null);
+        }
+    }
+    
+    private void ClearAll() {
+        Arrays.asList(
+                tfSearchDestination, 
+                tfSearchTransNo, 
+                tfTransactionNo,
+                tfDestination, 
+                tfDepartment, 
+                tfTotal, 
+                tfPayee,
+                tfBank, 
+                tfCheckAmount, 
+                tfCheckTransNo,
+                tfCheckNo, 
+                tfNote
+        ).forEach(TextField::clear);
+        cbReverse.setSelected(false);
+        detail_data.clear();
+        pnSelectedDetail = 0;
+        psActiveField = "";
+        taRemarks.clear();
+        lblStatus.setText( "UNKOWN");
+    }
+    private void initButtonsClickActions() {
+        List<Button> buttons = Arrays.asList(btnBrowse, btnPrint,btnClose,btnHistory);
+        buttons.forEach(button -> button.setOnAction(this::handleButtonAction));
+    }
+    
+    private void handleButtonAction(ActionEvent event) {
+        try {
+            String lsButton = ((Button) event.getSource()).getId();
+            switch (lsButton) {
+                case "btnClose":
+                    if (ShowMessageFX.YesNo("Are you sure you want to close this form?", psFormName, null)) {
+                        closeScreen(AnchorMain);
+                    }
+                    break;
+                case "btnBrowse":
+                    poJSON = poGLControllers.CheckTransfers().SearchTransaction();
+                    if (!"success".equals((String) poJSON.get("result"))) {
+                        ShowMessageFX.Warning((String) poJSON.get("message"), psFormName, null);
+                        return;
+                    }
+                    pnEditMode = poGLControllers.CheckDeposits().getEditMode();
+                    loadTableDetail();
+                    LoadMaster();
+                    LoadDetail();
+                    break;
+                case "btnHistory":
+                    if( poGLControllers.CheckTransfers().Master().getTransactionNo() == null){
+                        ShowMessageFX.Error("Unable to proceed. No transaction is currently loaded.", psFormName, null);
+                        return;
+                    }
+                    
+                    try {
+                        poGLControllers.CheckTransfers().ShowStatusHistory();
+                    } catch (NullPointerException npe) {
+                        Logger.getLogger(getClass().getName()).log(Level.SEVERE, MiscUtil.getException(npe), npe);
+                        ShowMessageFX.Error("No transaction status history to load!", psFormName, null);
+                    } catch (Exception ex) {
+                        Logger.getLogger(getClass().getName()).log(Level.SEVERE, MiscUtil.getException(ex), ex);
+                        ShowMessageFX.Error(MiscUtil.getException(ex), psFormName, null);
+                    }
+                    break;
+                case "btnPrint":
+                    
+                   if(poGLControllers.CheckTransfers().Master().getTransactionNo() == null ||
+                            poGLControllers.CheckTransfers().Master().getTransactionNo().isEmpty()){
+                       ShowMessageFX.Warning(
+                                "Please load the transaction before printing.",
+                                psFormName,
+                                null);
+                        return;
+                   }
+                   
+                    if (poGLControllers.CheckTransfers().Master().getTransactionStatus().equals(CheckTransferStatus.POSTED)
+                            || poGLControllers.CheckTransfers().Master().getTransactionStatus().equals(CheckTransferStatus.VOID)) {
+                        ShowMessageFX.Warning(
+                                "This transaction has already been posted or voided. Printing is not allowed.",
+                                psFormName,
+                                null);
+                        return;
+                    }
+                       
+                    poJSON = poGLControllers.CheckTransfers().printTransaction();
+                    if (!"success".equals((String) poJSON.get("result"))) {
+                        ShowMessageFX.Warning((String) poJSON.get("message"), psFormName, null);
+                        return;
+                    }
+                   
+                   break;
+                default:
+                    ShowMessageFX.Warning("Please contact admin to assist about no button available", psFormName, null);
+                    break;
+            }
+            initFields();
+//            initFields(pnEditMode);
+        } catch (CloneNotSupportedException | SQLException | GuanzonException ex) {
+            Logger.getLogger(CheckTransfer_HistoryController.class.getName()).log(Level.SEVERE, null, ex);
+        }
+    }
+    private void initFields() {
+        boolean isEditable = (pnEditMode == EditMode.ADDNEW || pnEditMode == EditMode.UPDATE);
+
+        if (CheckTransferStatus.CONFIRMED.equals(poGLControllers.CheckTransfers().Master().getTransactionStatus())) {
+            apMaster.setDisable(true);
+            apDetail.setDisable(false);
+            JFXUtil.setDisabledExcept(true,
+                    apDetail
+            );
+        }
+        tfTransactionNo.setDisable(true);
+        if (CheckTransferStatus.OPEN.equals(poGLControllers.CheckTransfers().Master().getTransactionStatus())
+                || pnEditMode == EditMode.READY) {
+            
+            apMaster.setDisable(false);
+            apDetail.setDisable(false);
+        }
+        
+            List<TextField> loTxtField = Arrays.asList(tfDestination, tfDepartment, tfCheckTransNo, tfCheckNo,tfSearchDestination,tfSearchTransNo);
+            loTxtField.forEach(tf -> tf.setOnKeyPressed(event -> txtField_KeyPressed(event)));
+//
+//            JFXUtil.setFocusListener(txtArea_Focus, taRemarks);
+            JFXUtil.setFocusListener(txtField_Focus, tfDestination, tfDepartment,tfNote);
+            JFXUtil.setFocusListener(txtArea_Focus, taRemarks);
+
+//            cmbAccountType.setItems(AccountType);
+//            cmbAccountType.setOnAction(comboBoxActionListener);
+//            JFXUtil.initComboBoxCellDesignColor("#FF8201", cmbAccountType);
+//
+//            tblDetails.setOnMouseClicked(this::tblDetails_Clicked);
+//            makeClearableReadOnly(tfFieldName);
+
+    }
+    
+    private void LoadMaster() {
+        try {
+            tfTransactionNo.setText(poGLControllers.CheckTransfers().Master().getTransactionNo());
+
+            tfDestination.setText(
+                    poGLControllers.CheckTransfers().Master().BranchDestination().getBranchName() == null ? ""
+                    : poGLControllers.CheckTransfers().Master().BranchDestination().getBranchName() );
+            tfDepartment.setText(
+                   poGLControllers.CheckTransfers().Master().Department().getDescription() == null ? ""
+                    : poGLControllers.CheckTransfers().Master().Department().getDescription());
+           
+            taRemarks.setText(poGLControllers.CheckTransfers().Master().getRemarks() == null ? ""
+                    : poGLControllers.CheckTransfers().Master().getRemarks());
+            
+            dpTransactionDate.setValue(CustomCommonUtil.parseDateStringToLocalDate(
+                    SQLUtil.dateFormat(poGLControllers.CheckTransfers().Master().getTransactionDate(), SQLUtil.FORMAT_SHORT_DATE)));
+            
+
+            String lsStatus = "";
+            switch (poGLControllers.CheckTransfers().Master().getTransactionStatus()) {
+                case CheckTransferStatus.VOID:
+                    lsStatus = "VOID";
+                    break;
+                case CheckTransferStatus.OPEN:
+                    lsStatus = "OPEN";
+                    break;
+                case CheckTransferStatus.CONFIRMED:
+                    lsStatus = "CONFIRMED";
+                    break;
+                case CheckTransferStatus.POSTED:
+                    lsStatus = "POSTED";
+                    break;
+            }
+            lblStatus.setText(lsStatus);
+        } catch (SQLException | GuanzonException | NullPointerException ex) {
+            Logger.getLogger(CheckTransfer_HistoryController.class.getName()).log(Level.SEVERE, null, ex);
+        }
+    }
+    
+    private void LoadDetail() {
+        try {
+            tfCheckTransNo.setText(poGLControllers.CheckTransfers().Detail(pnSelectedDetail).CheckPayment().getTransactionNo()== null ? ""
+                    : poGLControllers.CheckTransfers().Detail(pnSelectedDetail).CheckPayment().getTransactionNo());
+
+            tfBank.setText(poGLControllers.CheckTransfers().Detail(pnSelectedDetail).CheckPayment().Banks().getBankName() == null ? ""
+                    : poGLControllers.CheckTransfers().Detail(pnSelectedDetail).CheckPayment().Banks().getBankName());
+
+            tfPayee.setText(poGLControllers.CheckTransfers().Detail(pnSelectedDetail).CheckPayment().Payee().getPayeeName()== null ? ""
+                    : poGLControllers.CheckTransfers().Detail(pnSelectedDetail).CheckPayment().Payee().getPayeeName());
+            
+            tfNote.setText(poGLControllers.CheckTransfers().Detail(pnSelectedDetail).getRemarks() == null ? ""
+                    : poGLControllers.CheckTransfers().Detail(pnSelectedDetail).getRemarks());
+            
+            tfCheckNo.setText(poGLControllers.CheckTransfers().Detail(pnSelectedDetail).CheckPayment().getCheckNo() == null ? ""
+                    : poGLControllers.CheckTransfers().Detail(pnSelectedDetail).CheckPayment().getCheckNo());
+            
+            tfCheckAmount.setText(CustomCommonUtil.setIntegerValueToDecimalFormat(
+                    poGLControllers.CheckTransfers().Detail(pnSelectedDetail).CheckPayment().getAmount(), true));
+
+            
+            tfTotal.setText(CustomCommonUtil.setIntegerValueToDecimalFormat(
+                    poGLControllers.CheckTransfers().Master().getTransactionTotal(), true));
+            
+            dpCheckDate.setValue(CustomCommonUtil.parseDateStringToLocalDate(
+                    SQLUtil.dateFormat(poGLControllers.CheckTransfers().Detail(pnSelectedDetail).CheckPayment().getCheckDate(), 
+                            SQLUtil.FORMAT_SHORT_DATE)));
+
+            cbReverse.setSelected(
+                poGLControllers.CheckTransfers().Detail(pnSelectedDetail) != null
+                && poGLControllers.CheckTransfers().Detail(pnSelectedDetail).isReverse()
+        );
+            cbIsReceived.setSelected(
+                poGLControllers.CheckTransfers().Detail(pnSelectedDetail) != null
+                && poGLControllers.CheckTransfers().Detail(pnSelectedDetail).isReceived()
+        );
+
+        } catch (SQLException | GuanzonException | NullPointerException ex) {
+            Logger.getLogger(CheckTransfer_HistoryController.class.getName()).log(Level.SEVERE, null, ex);
+        }
+    }
+    
+
+    
+    private void initTableDetail() {
+        tblColDetailNo.setCellValueFactory(new PropertyValueFactory<>("index01"));
+        tblColDetailReference.setCellValueFactory(new PropertyValueFactory<>("index02"));
+        tblColDetailBank.setCellValueFactory(new PropertyValueFactory<>("index03"));
+        tblColDetailPayee.setCellValueFactory(new PropertyValueFactory<>("index04"));
+        tblColDetailDate.setCellValueFactory(new PropertyValueFactory<>("index05"));
+        tblColDetailCheckNo.setCellValueFactory(new PropertyValueFactory<>("index06"));
+        tblColDetailCheckAmount.setCellValueFactory(new PropertyValueFactory<>("index07"));
+
+        //integsys used the internal TableHeaderRow to stop column dragging
+        JFXUtil.keepColumnOrder(tblViewDetails);
+    }
+    
+    private void loadTableDetail() {
+        ProgressIndicator progressIndicator = new ProgressIndicator();
+        progressIndicator.setMaxSize(50, 50);
+        progressIndicator.setStyle("-fx-accent: #FF8201;");
+
+        StackPane loadingPane = new StackPane(progressIndicator);
+        loadingPane.setAlignment(Pos.CENTER);
+        loadingPane.setStyle("-fx-background-color: transparent;");
+
+        tblViewDetails.setPlaceholder(loadingPane);
+        progressIndicator.setVisible(true);
+
+        Task<List<ModelTableDetail>> task = new Task<List<ModelTableDetail>>() {
+            @Override
+            protected List<ModelTableDetail> call() throws Exception {
+                try {
+                    int detailCount = poGLControllers.CheckTransfers().getDetailCount();
+                                        
+//                    if (pnEditMode == EditMode.ADDNEW || pnEditMode == EditMode.UPDATE) {
+//                        if (poGLControllers.CheckTransfers().Detail(detailCount - 1).getSourceNo()!= null
+//                                && !poGLControllers.CheckTransfers().Detail(detailCount - 1).getSourceNo().isEmpty()) {
+//                            poGLControllers.CheckTransfers().AddDetail();
+//                            detailCount++;
+//                        }
+//                    }
+                    int OriginalRow = 0;
+                    List<ModelTableDetail> detailsList = new ArrayList<>();
+                    for (int lnCtr = 0; lnCtr < poGLControllers.CheckTransfers().getDetailCount(); lnCtr++) {
+                        if (!poGLControllers.CheckTransfers().Detail(lnCtr).isReverse()) {
+                            continue;
+                        }
+                        OriginalRow += 1;
+                        detailsList.add(new ModelTableDetail(
+                                String.valueOf(OriginalRow),
+                                poGLControllers.CheckTransfers().Detail(lnCtr) != null
+                                && poGLControllers.CheckTransfers().Detail(lnCtr).CheckPayment() != null
+                                && poGLControllers.CheckTransfers().Detail(lnCtr).CheckPayment().getTransactionNo() != null
+                                ? poGLControllers.CheckTransfers().Detail(lnCtr).CheckPayment().getTransactionNo()
+                                : "",
+                                poGLControllers.CheckTransfers().Detail(lnCtr) != null
+                                && poGLControllers.CheckTransfers().Detail(lnCtr).CheckPayment() != null
+                                && poGLControllers.CheckTransfers().Detail(lnCtr).CheckPayment().Banks() != null
+                                && poGLControllers.CheckTransfers().Detail(lnCtr).CheckPayment().Banks().getBankName() != null
+                                ? poGLControllers.CheckTransfers().Detail(lnCtr).CheckPayment().Banks().getBankName()
+                                : "",
+                                poGLControllers.CheckTransfers().Detail(lnCtr) != null
+                                && poGLControllers.CheckTransfers().Detail(lnCtr).CheckPayment() != null
+                                && poGLControllers.CheckTransfers().Detail(lnCtr).CheckPayment().Payee() != null
+                                && poGLControllers.CheckTransfers().Detail(lnCtr).CheckPayment().Payee().getPayeeName() != null
+                                ? poGLControllers.CheckTransfers().Detail(lnCtr).CheckPayment().Payee().getPayeeName()
+                                : "",
+                                poGLControllers.CheckTransfers().Detail(lnCtr) != null
+                                && poGLControllers.CheckTransfers().Detail(lnCtr).CheckPayment() != null
+                                && poGLControllers.CheckTransfers().Detail(lnCtr).CheckPayment().getCheckDate() != null
+                                ? CustomCommonUtil.formatDateToMMDDYYYY(
+                                        poGLControllers.CheckTransfers().Detail(lnCtr).CheckPayment().getCheckDate()
+                                )
+                                : "",
+                                poGLControllers.CheckTransfers().Detail(lnCtr) != null
+                                && poGLControllers.CheckTransfers().Detail(lnCtr).CheckPayment() != null
+                                && poGLControllers.CheckTransfers().Detail(lnCtr).CheckPayment().getCheckNo() != null
+                                ? poGLControllers.CheckTransfers().Detail(lnCtr).CheckPayment().getCheckNo()
+                                : "",
+                                CustomCommonUtil.setIntegerValueToDecimalFormat(poGLControllers.CheckTransfers().Detail(lnCtr).CheckPayment().getAmount(),true),
+                                        String.valueOf(lnCtr),"",""));
+                    }
+                    Platform.runLater(() -> {
+                        detail_data.setAll(detailsList); // Properly update list
+                        tblViewDetails.setItems(detail_data);
+                        pnSelectedDetail = tblViewDetails.getItems().size() - 1;
+                        tblViewDetails.getSelectionModel().clearAndSelect(pnSelectedDetail);
+                        tblViewDetails.scrollTo(pnSelectedDetail);
+                        LoadDetail();
+//                        poJSON = poGLControllers.CheckTransfers().computeMasterFields();
+                    });
+                    
+                    return detailsList;
+                } catch (GuanzonException | SQLException ex) {
+                    Logger.getLogger(CheckTransfer_HistoryController.class.getName()).log(Level.SEVERE, null, ex);
+                    return null;
+                }
+            }
+
+            @Override
+            protected void succeeded() {
+                progressIndicator.setVisible(false);
+            }
+
+            @Override
+            protected void failed() {
+                progressIndicator.setVisible(false);
+            }
+        };
+
+        Platform.runLater(task); //integsys ran it in a background thread, which raced with the screen on the same models
+    }
+    
+    
+    public void initTableOnClick() {
+        tblViewDetails.setOnMouseClicked(this::tblViewDetails_Clicked);
+    }
+    
+    private void initCheckBox() {
+        cbReverse.setDisable(true);
+        if ((pnEditMode == EditMode.ADDNEW || pnEditMode == EditMode.UPDATE)) {
+            
+            cbReverse.setOnAction(event -> {
+                if (poGLControllers.CheckTransfers().Master().getTransactionStatus().equals(CheckTransferStatus.OPEN)
+                        || poGLControllers.CheckTransfers().Master().getTransactionStatus().equals(CheckTransferStatus.CONFIRMED)) {
+                    if (poGLControllers.CheckTransfers().Detail(pnSelectedDetail).getSourceNo() != null
+                            || !poGLControllers.CheckTransfers().Detail(pnSelectedDetail).getSourceNo().isEmpty()) {
+                        if (!cbReverse.isSelected()) {
+                            poGLControllers.CheckTransfers().Detail().remove(pnSelectedDetail);
+                        }
+                    }
+                } else {
+                     poGLControllers.CheckTransfers().Detail(pnSelectedDetail).isReverse(cbReverse.isSelected());
+                }
+                
+                loadTableDetail();
+            });
+            
+        }
+        
+    }
+    private void tblViewDetails_Clicked(MouseEvent event) {
+        if (pnEditMode == EditMode.ADDNEW || pnEditMode == EditMode.UPDATE || pnEditMode == EditMode.READY) {
+            pnSelectedDetail = tblViewDetails.getSelectionModel().getSelectedIndex();
+            ModelTableDetail selectedItem = tblViewDetails.getSelectionModel().getSelectedItem();
+            if (event.getClickCount() == 1) {
+                tfCheckTransNo.clear();
+                tfBank.clear();
+                tfPayee.clear();
+                tfNote.clear();
+                tfCheckNo.clear();
+                dpCheckDate.setValue(null);
+                cbReverse.setSelected(false);
+//                cmbAccountType.getSelectionModel().clearSelection();
+
+                if (selectedItem != null) {
+                    if (pnSelectedDetail >= 0) {
+                        LoadDetail();
+                        tfCheckTransNo.requestFocus();
+                    }
+                }
+            }
+        }
+    }
+    
+    ChangeListener<Boolean> txtField_Focus = JFXUtil.FocusListener(TextField.class,
+        (lsID, lsValue) -> {
+
+            try {
+                /* Lost Focus */
+                switch (lsID) {
+                    case "tfDestination":
+                        psActiveField = lsID;
+                        if (lsValue == null || lsValue.trim().isEmpty()) {
+                            tfDestination.clear();
+                            poGLControllers.CheckTransfers().Master().setDestination(null);
+                            break;
+                        }
+
+                        if (poGLControllers.CheckTransfers().Master().getDestination() != null) {
+                            tfDestination.setText(
+                                    poGLControllers.CheckTransfers().Master().Branch().getBranchName());
+                        } else {
+                            tfDestination.clear();
+                        }
+                        if(!poGLControllers.CheckTransfers().Master().Branch().isMainOffice()){
+                           tfDepartment.setDisable(true);
+                        }else{
+                            tfDepartment.setDisable(false);
+                        }
+                        break;
+
+                    case "tfDepartment":
+                        psActiveField = lsID;
+                        if (lsValue == null || lsValue.trim().isEmpty()) {
+                            tfDepartment.clear();
+                            poGLControllers.CheckTransfers().Master().setDepartment(null);
+                            break;
+                        }
+
+                        if (poGLControllers.CheckTransfers().Master().getDepartment() != null) {
+                            tfDepartment.setText(
+                                    poGLControllers.CheckTransfers().Master().Department().getDescription());
+                        } else {
+                            tfDepartment.clear();
+                        }
+                        break;
+                    case "taRemarks":
+                        poGLControllers.CheckTransfers().Master().setRemarks(lsValue.trim());
+                        break;
+                    case "tfNote":
+                        psActiveField = lsID;
+                        poGLControllers.CheckTransfers().Detail(pnSelectedDetail).setRemarks(lsValue.trim());
+                        break;
+                    case "tfCheckNo":
+                        psActiveField = lsID;
+                        JFXUtil.inputIntegersOnly(tfCheckNo);
+                        break;
+                }
+
+            } catch (SQLException | GuanzonException ex) {
+                Logger.getLogger(CheckTransfer_EntryController.class.getName())
+                        .log(Level.SEVERE, null, ex);
+
+                ShowMessageFX.Warning(
+                        "Error processing field: " + ex.getMessage(),
+                        psFormName,
+                        null
+                );
+            }
+        });
+    ChangeListener<Boolean> txtArea_Focus = JFXUtil.FocusListener(TextArea.class,
+        (lsID, lsValue) -> {
+
+            /* Lost Focus */
+            switch (lsID) {
+                
+                case "taRemarks":
+                    poGLControllers.CheckTransfers().Master().setRemarks(lsValue.trim());
+                    break;
+                    
+            }
+        });
+
+    private void txtField_KeyPressed(KeyEvent event) {
+        TextField lsTxtField = (TextField) event.getSource();
+        String txtFieldID = ((TextField) event.getSource()).getId();
+        String lsValue = "";
+        if (lsTxtField.getText() == null) {
+            lsValue = "";
+        } else {
+            lsValue = lsTxtField.getText();
+        }
+        if (null != event.getCode()) {
+            try {
+                switch (event.getCode()) {
+                    case TAB:
+                    case ENTER:
+                        switch (txtFieldID) {
+                            case "tfFilterBank":
+                                break;
+                        }
+                        break;
+                    case F3:
+                        switch (txtFieldID) {
+                            case "tfDestination":
+                                poJSON = poGLControllers.CheckTransfers().SearchDistination(lsValue, false);
+                                if ("error".equals(poJSON.get("result"))) {
+                                    ShowMessageFX.Warning((String) poJSON.get("message"), lsValue, lsValue);
+                                    return;
+                                }
+                                tfDestination.setText(poGLControllers.CheckTransfers().Master().Branch().getBranchName());
+                                if(!poGLControllers.CheckTransfers().Master().Branch().isWarehouse() 
+                                        || !poGLControllers.CheckTransfers().Master().Branch().isMainOffice()){
+                                    poGLControllers.CheckTransfers().Master().setDepartment(null);
+                                     tfDepartment.clear();
+                                }
+                                break;
+                            case "tfDepartment":
+                                poJSON = poGLControllers.CheckTransfers().SearchDepartment(lsValue, false);
+                                if ("error".equals(poJSON.get("result"))) {
+                                    ShowMessageFX.Warning((String) poJSON.get("message"), lsValue, lsValue);
+                                    return;
+                                }
+                                tfDepartment.setText(poGLControllers.CheckTransfers().Master().Department().getDescription());
+                                return;
+                            case "tfCheckTransNo":
+                                poJSON = poGLControllers.CheckTransfers().SearchChecks(lsValue, "",pnSelectedDetail,false);
+                                if ("error".equals(poJSON.get("result"))) {
+                                    ShowMessageFX.Warning((String) poJSON.get("message"), lsValue, lsValue);
+                                    return;
+                                }
+                                tfCheckTransNo.setText(poGLControllers.CheckTransfers().Detail(pnSelectedDetail).CheckPayment().getTransactionNo());
+                                loadTableDetail();
+                                return;   
+                            case "tfCheckNo":
+                                poJSON = poGLControllers.CheckTransfers().SearchChecks("", lsValue,pnSelectedDetail,false);
+                                if ("error".equals(poJSON.get("result"))) {
+                                    ShowMessageFX.Warning((String) poJSON.get("message"), lsValue, lsValue);
+                                    return;
+                                }
+                                tfCheckNo.setText(poGLControllers.CheckTransfers().Detail(pnSelectedDetail).CheckPayment().getCheckNo());
+                                loadTableDetail();
+                                return; 
+                            case "tfSearchDestination":
+                                poJSON = poGLControllers.CheckTransfers().SearchTransaction(lsValue, true);
+                                if ("error".equals(poJSON.get("result"))) {
+                                    ShowMessageFX.Warning((String) poJSON.get("message"), lsValue, lsValue);
+                                    return;
+                                }
+                                tfSearchDestination.setText(poGLControllers.CheckTransfers().Master().Branch().getBranchName());
+                                pnEditMode = poGLControllers.CheckDeposits().getEditMode();
+                                loadTableDetail();
+                                LoadMaster();
+                                LoadDetail();
+                                break;
+                            case "tfSearchTransNo":
+                                poJSON = poGLControllers.CheckTransfers().SearchTransaction(lsValue, false);
+                                if ("error".equals(poJSON.get("result"))) {
+                                    ShowMessageFX.Warning((String) poJSON.get("message"), lsValue, lsValue);
+                                    return;
+                                }
+                                tfSearchTransNo.setText(poGLControllers.CheckTransfers().Master().getTransactionNo());
+                                pnEditMode = poGLControllers.CheckDeposits().getEditMode();
+                                loadTableDetail();
+                                LoadMaster();
+                                LoadDetail();
+                                break;
+                        }
+
+                        break;
+                    case UP:
+                        break;
+                    case DOWN:
+                        break;
+                    default:
+                        break;
+
+                }
+            } catch (SQLException | GuanzonException | ExceptionInInitializerError ex) {
+                Logger.getLogger(CheckTransfer_HistoryController.class.getName()).log(Level.SEVERE, null, ex);
+            } catch (CloneNotSupportedException ex) {
+                Logger.getLogger(CheckTransfer_HistoryController.class.getName()).log(Level.SEVERE, null, ex);
+            }
+        }
+    }
+}

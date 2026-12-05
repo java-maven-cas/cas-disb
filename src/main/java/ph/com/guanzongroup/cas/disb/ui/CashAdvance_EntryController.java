@@ -1,0 +1,576 @@
+package ph.com.guanzongroup.cas.disb.ui;
+
+import org.guanzon.appdriver.agent.screen.ScreenFooter;
+import org.guanzon.appdriver.agent.screen.ScreenAccess;
+import org.guanzon.appdriver.agent.screen.ScreenSignals;
+import org.guanzon.appdriver.agent.screen.ScreenInterface;
+import java.net.URL;
+import java.sql.SQLException;
+import java.text.SimpleDateFormat;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.ResourceBundle;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import javafx.application.Platform;
+import javafx.beans.value.ChangeListener;
+import javafx.event.ActionEvent;
+import javafx.fxml.FXML;
+import javafx.fxml.Initializable;
+import javafx.scene.control.Button;
+import javafx.scene.control.DatePicker;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
+import static javafx.scene.input.KeyCode.ENTER;
+import static javafx.scene.input.KeyCode.TAB;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.AnchorPane;
+import javafx.scene.layout.HBox;
+import javax.script.ScriptException;
+import org.guanzon.appdriver.agent.ShowMessageFX;
+import org.guanzon.appdriver.base.CommonUtils;
+import org.guanzon.appdriver.base.GRiderCAS;
+import org.guanzon.appdriver.base.GuanzonException;
+import org.guanzon.appdriver.base.MiscUtil;
+import org.guanzon.appdriver.base.SQLUtil;
+import org.guanzon.appdriver.constant.EditMode;
+import org.json.simple.JSONObject;
+import org.json.simple.parser.ParseException;
+import ph.com.guanzongroup.cas.disb.controller.CashAdvance;
+
+import ph.com.guanzongroup.cas.disb.status.CashAdvanceStatus;
+import ph.com.guanzongroup.cas.disb.ui.utility.CustomCommonUtil;
+import ph.com.guanzongroup.cas.disb.ui.utility.JFXUtil;
+
+/**
+ *
+ * @author Team 1 : Aldrich & Arsiela
+ */
+public class CashAdvance_EntryController implements Initializable, ScreenInterface {
+
+    /** cas-app's "close this tab" (integsys used unloadForm). */
+    private Runnable poOnClose;
+
+    @Override
+    public void setOnClose(Runnable foOnClose) {
+        poOnClose = foOnClose;
+    }
+
+    /** Closes the screen: cas-app's tab, else the window it is in. */
+    private void closeScreen(javafx.scene.Node foNode) {
+        if (poOnClose != null) {
+            poOnClose.run();
+        } else if (foNode.getScene() != null) {
+            ((javafx.stage.Stage) foNode.getScene().getWindow()).close();
+        }
+    }
+
+    private GRiderCAS oApp;
+    static CashAdvance poController;
+    private JSONObject poJSON;
+    public int pnEditMode;
+    private String pxeModuleName = JFXUtil.getFormattedClassTitle(this.getClass());
+    private String psIndustryId = "";
+    private String psCompanyId = "";
+    AtomicReference<Object> lastFocusedTextField = new AtomicReference<>();
+    AtomicReference<Object> previousSearchedTextField = new AtomicReference<>();
+
+    @FXML
+    private AnchorPane apMainAnchor, apBrowse, apButton, apMaster;
+    @FXML
+    private Label lblSource, lblStatus;
+    @FXML
+    private HBox hbButtons, hboxid;
+    @FXML
+    private Button btnBrowse, btnNew, btnUpdate, btnSearch, btnSave, btnCancel, btnVoid, btnHistory, btnClose;
+    @FXML
+    private TextField tfTransactionNo, tfBranch, tfRequestingDepartment, tfCashFund, tfPayee, tfAmountToAdvance;
+    @FXML
+    private DatePicker dpAdvanceDate;
+    @FXML
+    private TextArea taRemarks;
+
+    @Override
+    public void initialize(URL location, ResourceBundle resources) {
+        try {
+            poJSON = new JSONObject();
+            poController = new DisbursementScreenControllers(oApp, null).CashAdvance();
+            poController.InitTransaction();
+            poController.initFields();
+            initTextFields();
+            initDatePickers();
+            clearTextFields();
+            pnEditMode = EditMode.UNKNOWN;
+            initButton(pnEditMode);
+
+            Platform.runLater(() -> {
+                poController.Master().setIndustryId(psIndustryId);
+                poController.Master().setCompanyId(psCompanyId);
+                poController.setIndustryId(psIndustryId);
+                poController.setCompanyId(psCompanyId);
+                poController.setWithUI(true);
+                loadRecordSearch();
+                btnNew.fire();
+            });
+
+            JFXUtil.initKeyClickObject(apMainAnchor, lastFocusedTextField, previousSearchedTextField);
+        } catch (SQLException | GuanzonException ex) {
+            Logger.getLogger(getClass().getName()).log(Level.SEVERE, MiscUtil.getException(ex), ex);
+            ShowMessageFX.Error(null, pxeModuleName, MiscUtil.getException(ex));
+        }
+        //user access: hide the buttons of the actions this user may not use (keys as in DisbursementScreens)
+        ScreenAccess.of(oApp, this)
+                .action("NEW", btnNew)
+                .action("UPDATE", btnUpdate)
+                .action("VOID", btnVoid)
+                .apply();
+    }
+
+    /** cas-app asks before closing the tab or switching while a transaction is new or being edited. */
+    @Override
+    public boolean hasUnsavedChanges() {
+        return pnEditMode == EditMode.ADDNEW || pnEditMode == EditMode.UPDATE;
+    }
+
+    @Override
+    public void setGRider(GRiderCAS foValue) {
+        oApp = foValue;
+        JFXUtil.setApplicationDriver(foValue); //integsys' JFXUtil read GUI.oApp
+    }
+
+    @Override
+    public void setIndustryID(String fsValue) {
+        this.psIndustryId = fsValue;
+    }
+
+    @Override
+    public void setCompanyID(String fsValue) {
+        this.psCompanyId = fsValue;
+    }
+
+    @Override
+    public void setCategoryID(String fsValue) {
+        //No category
+    }
+
+    private void txtField_KeyPressed(KeyEvent event) {
+        try {
+            TextField txtField = (TextField) event.getSource();
+            String lsID = txtField.getId();
+            String lsValue = (txtField.getText() == null ? "" : txtField.getText());
+            poJSON = new JSONObject();
+
+            switch (event.getCode()) {
+                case TAB:
+                case ENTER:
+                    CommonUtils.SetNextFocus(txtField);
+                    event.consume();
+                    break;
+                case F3:
+                    switch (lsID) {
+                        case "tfBranch":
+                            poJSON = poController.SearchBranch(lsValue, false, false);
+                            if ("error".equals(poJSON.get("result"))) {
+                                ShowMessageFX.Warning(null, pxeModuleName, (String) poJSON.get("message"));
+                                txtField.setText("");
+                                break;
+                            } else {
+                                JFXUtil.textFieldMoveNext(tfRequestingDepartment);
+                            }
+                            loadRecordMaster();
+                            break;
+                        case "tfRequestingDepartment":
+                            poJSON = poController.SearchDepartment(lsValue, false);
+                            if ("error".equals(poJSON.get("result"))) {
+                                ShowMessageFX.Warning(null, pxeModuleName, (String) poJSON.get("message"));
+                                txtField.setText("");
+                                break;
+                            } else {
+                                JFXUtil.textFieldMoveNext(tfCashFund);
+                            }
+                            loadRecordMaster();
+                            break;
+                        case "tfPayee":
+                            poJSON = poController.SearchPayee(lsValue, false, false);
+                            if ("error".equals(poJSON.get("result"))) {
+                                ShowMessageFX.Warning(null, pxeModuleName, (String) poJSON.get("message"));
+                                txtField.setText("");
+                                break;
+                            } else {
+                                JFXUtil.textFieldMoveNext(tfCashFund);
+                            }
+                            loadRecordMaster();
+                            break;
+                        case "tfCashFund":
+                            poJSON = poController.SearchCashFund(lsValue, false);
+                            if ("error".equals(poJSON.get("result"))) {
+                                ShowMessageFX.Warning(null, pxeModuleName, (String) poJSON.get("message"));
+                                txtField.setText("");
+                                break;
+                            } else {
+                                JFXUtil.textFieldMoveNext(tfAmountToAdvance);
+                            }
+                            loadRecordMaster();
+                            break;
+                    }
+                    break;
+            }
+        } catch (ExceptionInInitializerError | SQLException | GuanzonException ex) {
+            Logger.getLogger(getClass().getName()).log(Level.SEVERE, null, ex);
+            ShowMessageFX.Error(null, pxeModuleName, MiscUtil.getException(ex));
+        }
+    }
+
+    ChangeListener<Boolean> txtMaster_Focus = JFXUtil.FocusListener(TextField.class,
+            (lsID, lsValue) -> {
+                switch (lsID) {
+                    case "tfBranch":
+                        if (lsValue.isEmpty()) {
+                            poJSON = poController.Master().setBranchCode("");
+                        }
+                        break;
+                    case "tfRequestingDepartment":
+                        if (lsValue.isEmpty()) {
+                            poJSON = poController.Master().setDepartmentRequest("");
+                        }
+                        break;
+                    case "tfCashFund":
+                        if (lsValue.isEmpty()) {
+                            poJSON = poController.Master().setCashFundId("");
+                        }
+                        break;
+                    case "tfPayee":
+                        if (lsValue.isEmpty()) {
+                            poJSON = poController.Master().setClientId("");
+//                            poJSON =poController.Master().setPayeeName("");
+                        }
+                        break;
+
+                    case "tfAmountToAdvance":
+                        lsValue = JFXUtil.removeComma(lsValue);
+                        poJSON = poController.Master().setAdvanceAmount(Double.valueOf(lsValue));
+                        break;
+                }
+                JFXUtil.runWithDelay(0.8, () -> {
+                    loadRecordMaster();
+                });
+            });
+
+    ChangeListener<Boolean> txtArea_Focus = JFXUtil.FocusListener(TextArea.class,
+            (lsID, lsValue) -> {
+                switch (lsID) {
+                    case "taRemarks":
+                        poJSON = poController.Master().setRemarks(lsValue);
+                        if ("error".equals((String) poJSON.get("result"))) {
+                            ShowMessageFX.Warning(null, pxeModuleName, (String) poJSON.get("message"));
+                            return;
+                        }
+                        loadRecordMaster();
+                        break;
+                }
+            });
+
+    boolean pbSuccess = true;
+
+    private void datepicker_Action(ActionEvent event) {
+        poJSON = new JSONObject();
+        JFXUtil.setJSONSuccess(poJSON, "success");
+        try {
+            Object source = event.getSource();
+            if (source instanceof DatePicker) {
+                DatePicker datePicker = (DatePicker) source;
+                String inputText = datePicker.getEditor().getText();
+                SimpleDateFormat sdfFormat = new SimpleDateFormat(SQLUtil.FORMAT_SHORT_DATE);
+                LocalDate currentDate = null, transactionDate = null, referenceDate = null, selectedDate = null;
+                String lsServerDate = "", lsTransDate = "", lsRefDate = "", lsSelectedDate = "";
+
+                if (inputText == null || "".equals(inputText) || "01/01/1900".equals(inputText)) {
+                    return;
+                }
+
+                lsServerDate = sdfFormat.format(oApp.getServerDate());
+                currentDate = LocalDate.parse(lsServerDate, DateTimeFormatter.ofPattern(SQLUtil.FORMAT_SHORT_DATE));
+                lsSelectedDate = sdfFormat.format(SQLUtil.toDate(JFXUtil.convertToIsoFormat(inputText), SQLUtil.FORMAT_SHORT_DATE));
+                selectedDate = LocalDate.parse(lsSelectedDate, DateTimeFormatter.ofPattern(SQLUtil.FORMAT_SHORT_DATE));
+                switch (datePicker.getId()) {
+                    case "dpAdvanceDate":
+
+                        if (selectedDate.isAfter(currentDate)) {
+                            poJSON.put("result", "error");
+                            poJSON.put("message", "Future dates are not allowed.");
+                            pbSuccess = false;
+                        }
+
+                        if (pbSuccess) {
+                            poController.Master().setTransactionDate((SQLUtil.toDate(lsSelectedDate, SQLUtil.FORMAT_SHORT_DATE)));
+                        } else {
+                            if ("error".equals((String) poJSON.get("result"))) {
+                                ShowMessageFX.Warning(null, pxeModuleName, (String) poJSON.get("message"));
+                            }
+                        }
+
+                        pbSuccess = false; //Set to false to prevent multiple message box: Conflict with server date vs transaction date validation
+                        loadRecordMaster();
+                        pbSuccess = true; //Set to original value
+                        break;
+                    default:
+                        break;
+                }
+            }
+        } catch (SQLException ex) {
+            Logger.getLogger(getClass().getName()).log(Level.SEVERE, null, ex);
+            ShowMessageFX.Error(null, pxeModuleName, MiscUtil.getException(ex));
+        }
+    }
+
+    public void initTextFields() {
+        Platform.runLater(() -> {
+            JFXUtil.setVerticalScroll(taRemarks);
+        });
+        JFXUtil.setFocusListener(txtArea_Focus, taRemarks);
+        JFXUtil.setFocusListener(txtMaster_Focus, tfTransactionNo, tfBranch, tfRequestingDepartment, tfCashFund, tfPayee, tfAmountToAdvance);
+
+        JFXUtil.setKeyPressedListener(this::txtField_KeyPressed, apMaster);
+
+        JFXUtil.setCommaFormatter(tfAmountToAdvance);
+    }
+
+    public void initDatePickers() {
+        JFXUtil.setDatePickerFormat("MM/dd/yyyy", dpAdvanceDate);
+        JFXUtil.setActionListener(this::datepicker_Action, dpAdvanceDate);
+    }
+
+    public void clearTextFields() {
+        JFXUtil.setValueToNull(lastFocusedTextField, previousSearchedTextField);
+        JFXUtil.clearTextFields(apMaster);
+    }
+
+    public void loadRecordSearch() {
+        try {
+            if (poController.Master().Industry().getDescription() != null && !"".equals(poController.Master().Industry().getDescription())) {
+                ScreenFooter.showCompany(lblSource, oApp, psCompanyId);
+            } else {
+                ScreenFooter.showCompany(lblSource, oApp, psCompanyId);
+            }
+        } catch (SQLException | GuanzonException ex) {
+            Logger.getLogger(getClass().getName()).log(Level.SEVERE, MiscUtil.getException(ex), ex);
+            ShowMessageFX.Error(null, pxeModuleName, MiscUtil.getException(ex));
+        }
+    }
+
+    public void loadRecordMaster() {
+        try {
+            boolean lbShow = oApp.isMainOffice();
+            JFXUtil.setDisabled(!lbShow, tfBranch);
+            
+            JFXUtil.setDisabled(true, dpAdvanceDate);
+            lblStatus.setText(pnEditMode == EditMode.UNKNOWN ? "UNKNOWN" : poController.getStatus(poController.Master().getTransactionStatus()).toUpperCase());
+            tfTransactionNo.setText(poController.Master().getTransactionNo());
+
+            // Transaction Date
+            String lsTransactionDate = CustomCommonUtil.formatDateToShortString(poController.Master().getTransactionDate());
+            dpAdvanceDate.setValue(CustomCommonUtil.parseDateStringToLocalDate(lsTransactionDate, "yyyy-MM-dd"));
+            tfRequestingDepartment.setText(poController.Master().Department().getDescription());
+
+            tfBranch.setText(poController.Master().Branch().getBranchName());
+            tfCashFund.setText(poController.Master().CashFund().getDescription());
+
+            tfPayee.setText(poController.Master().Payee().getCompanyName());
+            tfAmountToAdvance.setText(CustomCommonUtil.setIntegerValueToDecimalFormat(poController.Master().getAdvanceAmount().doubleValue(), false));
+            taRemarks.setText(poController.Master().getRemarks());
+
+            JFXUtil.updateCaretPositions(apMaster);
+        } catch (SQLException | GuanzonException ex) {
+            Logger.getLogger(getClass().getName()).log(Level.SEVERE, null, ex);
+            ShowMessageFX.Error(null, pxeModuleName, MiscUtil.getException(ex));
+        }
+    }
+
+    @FXML
+    private void cmdButton_Click(ActionEvent event) {
+        poJSON = new JSONObject();
+        Object source = event.getSource();
+        if (source instanceof Button) {
+            try {
+                Button clickedButton = (Button) source;
+                String lsButton = clickedButton.getId();
+                switch (lsButton) {
+                    case "btnBrowse":
+                        poController.setTransactionStatus(CashAdvanceStatus.OPEN);
+                        poJSON = poController.searchTransaction();
+                        if ("error".equalsIgnoreCase((String) poJSON.get("result"))) {
+                            ShowMessageFX.Warning(null, pxeModuleName, (String) poJSON.get("message"));
+                            tfTransactionNo.requestFocus();
+                            return;
+                        }
+                        pnEditMode = poController.getEditMode();
+                        break;
+                    case "btnNew":
+                        //Clear data
+                        poController.resetMaster();
+                        clearTextFields();
+
+                        poJSON = poController.NewTransaction();
+                        if ("error".equals((String) poJSON.get("result"))) {
+                            ShowMessageFX.Warning(null, pxeModuleName, (String) poJSON.get("message"));
+                            return;
+                        }
+                        poController.initFields();
+                        pnEditMode = poController.getEditMode();
+                        break;
+                    case "btnUpdate":
+                        //Recheck transaction status
+                        poJSON = poController.checkUpdateTransaction(true);
+                        if (!"success".equals((String) poJSON.get("result"))) {
+                            ShowMessageFX.Warning(null, pxeModuleName, (String) poJSON.get("message"));
+                            return;
+                        }
+                        
+                        poJSON = poController.UpdateTransaction();
+                        if ("error".equals((String) poJSON.get("result"))) {
+                            ShowMessageFX.Warning(null, pxeModuleName, (String) poJSON.get("message"));
+                            return;
+                        }
+                        pnEditMode = poController.getEditMode();
+                        break;
+                    case "btnVoid":
+                        if (ShowMessageFX.YesNo(null, pxeModuleName, "Are you sure you want to void the transaction?") == false) {
+                            return;
+                        }
+
+                        if (CashAdvanceStatus.CONFIRMED.equals(poController.Master().getTransactionStatus())) {
+                            poJSON = ScreenSignals.changed(poController.CancelTransaction());
+                        } else {
+                            poJSON = ScreenSignals.changed(poController.VoidTransaction());
+                        }
+                        if ("error".equals((String) poJSON.get("result"))) {
+                            ShowMessageFX.Warning(null, pxeModuleName, (String) poJSON.get("message"));
+                            return;
+                        } else {
+                            ShowMessageFX.Information(null, pxeModuleName, (String) poJSON.get("message"));
+                        }
+                        pnEditMode = poController.getEditMode();
+                        JFXUtil.runWithDelay(0.3, () -> {
+                            btnNew.fire();
+                        });
+                        break;
+                    case "btnSearch":
+                        JFXUtil.initiateBtnSearch(pxeModuleName, lastFocusedTextField, previousSearchedTextField, apMaster);
+                        break;
+                    case "btnCancel":
+                        if (ShowMessageFX.OkayCancel(null, pxeModuleName, "Do you want to disregard changes?") == true) {
+                            //Clear data
+                            clearTextFields();
+                            poController.resetMaster();
+                            pnEditMode = EditMode.UNKNOWN;
+                            break;
+                        } else {
+                            return;
+                        }
+                    case "btnHistory":
+                        if (pnEditMode != EditMode.READY && pnEditMode != EditMode.UPDATE) {
+                            ShowMessageFX.Warning("No transaction status history to load!", pxeModuleName, null);
+                            return;
+                        }
+
+                        try {
+                            poController.ShowStatusHistory();
+                        } catch (NullPointerException npe) {
+                            Logger.getLogger(getClass().getName()).log(Level.SEVERE, MiscUtil.getException(npe), npe);
+                            ShowMessageFX.Error("No transaction status history to load!", pxeModuleName, null);
+                        } catch (Exception ex) {
+                            Logger.getLogger(getClass().getName()).log(Level.SEVERE, MiscUtil.getException(ex), ex);
+                            ShowMessageFX.Error(MiscUtil.getException(ex), pxeModuleName, null);
+                        }
+                        break;
+                    case "btnSave":
+                        //Validator
+                        poJSON = new JSONObject();
+                        //Recheck transaction status
+                        if (pnEditMode == EditMode.UPDATE) {
+                            poJSON = poController.checkUpdateTransaction(true);
+                            if (!"success".equals((String) poJSON.get("result"))) {
+                                ShowMessageFX.Warning(null, pxeModuleName, (String) poJSON.get("message"));
+                                return;
+                            }
+                        }
+                        if (ShowMessageFX.YesNo(null, pxeModuleName, "Are you sure you want to save the transaction?") == true) {
+                            poJSON = ScreenSignals.changed(poController.SaveTransaction());
+                            if (!"success".equals((String) poJSON.get("result"))) {
+                                ShowMessageFX.Warning(null, pxeModuleName, (String) poJSON.get("message"));
+                                return;
+                            } else {
+                                ShowMessageFX.Information(null, pxeModuleName, (String) poJSON.get("message"));
+
+                                // Confirmation Prompt
+                                JSONObject loJSON = poController.OpenTransaction(poController.Master().getTransactionNo());
+                                if ("success".equals(loJSON.get("result"))) {
+                                    if (poController.Master().getTransactionStatus().equals(CashAdvanceStatus.OPEN)) {
+                                        if (ShowMessageFX.YesNo(null, pxeModuleName, "Do you want to confirm this transaction?")) {
+                                            loJSON = ScreenSignals.changed(poController.ConfirmTransaction());
+                                            if ("success".equals((String) loJSON.get("result"))) {
+                                                ShowMessageFX.Information((String) loJSON.get("message"), pxeModuleName, null);
+                                            } else {
+                                                ShowMessageFX.Warning((String) loJSON.get("message"), pxeModuleName, null);
+                                            }
+                                        }
+                                    }
+                                }
+                                JFXUtil.runWithDelay(0.3, () -> {
+                                    btnNew.fire();
+                                });
+                            }
+                        } else {
+                            return;
+                        }
+                        break;
+                    case "btnClose":
+                        if (ShowMessageFX.OkayCancel(null, "Close Tab", "Are you sure you want to close this Tab?") == true) {
+                            closeScreen(apMainAnchor);
+                        } else {
+                            return;
+                        }
+                        break;
+                    default:
+                        break;
+                }
+                if (JFXUtil.isObjectEqualTo(lsButton, "btnSave", "btnCancel", "btnVoid")) {
+                    poController.resetMaster();
+                    clearTextFields();
+                    pnEditMode = EditMode.UNKNOWN;
+                }
+                loadRecordMaster();
+                initButton(pnEditMode);
+            } catch (CloneNotSupportedException | SQLException | GuanzonException | ParseException | ScriptException ex) {
+                Logger.getLogger(getClass().getName()).log(Level.SEVERE, null, ex);
+                ShowMessageFX.Error(null, pxeModuleName, MiscUtil.getException(ex));
+            } 
+        }
+    }
+
+    private void initButton(int fnValue) {
+        boolean lbShow = (fnValue == EditMode.ADDNEW || fnValue == EditMode.UPDATE);
+        boolean lbShow2 = fnValue == EditMode.READY;
+        boolean lbShow3 = (fnValue == EditMode.READY || fnValue == EditMode.UNKNOWN);
+
+        // Manage visibility and managed state of other buttons
+        JFXUtil.setButtonsVisibility(!lbShow, btnNew);
+        JFXUtil.setButtonsVisibility(lbShow, btnSearch, btnSave, btnCancel);
+        JFXUtil.setButtonsVisibility(lbShow2, btnUpdate, btnHistory, btnVoid);
+        JFXUtil.setButtonsVisibility(lbShow3, btnBrowse, btnClose);
+
+//        apMaster.setDisable(!lbShow);
+        JFXUtil.setDisabled(!lbShow, taRemarks);
+        JFXUtil.setDisabled(lbShow3, apMaster);
+
+        switch (poController.Master().getTransactionStatus()) {
+//            case CashAdvanceStatus.RELEASED:
+            case CashAdvanceStatus.VOID:
+            case CashAdvanceStatus.CANCELLED:
+                JFXUtil.setButtonsVisibility(false, btnUpdate, btnVoid);
+                break;
+        }
+    }
+}
