@@ -1110,7 +1110,9 @@ public class CheckStatusUpdate extends Transaction {
         }
 
         try {
-            return javax.xml.bind.DatatypeConverter.parseDateTime(value.toString()).getTime();
+            //JDK 11+ has no javax.xml.bind (JAXB); javax.xml.datatype reads the same XML Schema dateTime text
+            return javax.xml.datatype.DatatypeFactory.newInstance()
+                    .newXMLGregorianCalendar(value.toString()).toGregorianCalendar().getTime();
         } catch (Exception e) {
             return null;
         }
