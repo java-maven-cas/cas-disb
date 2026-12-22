@@ -1,4 +1,4 @@
 -------------------------------------------------------------------------------
 Test set: ph.com.guanzongroup.cas.disb.ui.DisbursementScreensTest
 -------------------------------------------------------------------------------
-Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.297 s -- in ph.com.guanzongroup.cas.disb.ui.DisbursementScreensTest
+Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.188 s -- in ph.com.guanzongroup.cas.disb.ui.DisbursementScreensTest
