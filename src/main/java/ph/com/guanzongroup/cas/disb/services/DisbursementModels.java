@@ -1,7 +1,7 @@
 package ph.com.guanzongroup.cas.disb.services;
 
-import org.guanzon.appdriver.agent.services.Model;
-import org.guanzon.appdriver.base.GRiderCAS;
+import ph.com.guanzongroup.appdriver.agent.services.Model;
+import ph.com.guanzongroup.appdriver.base.GRiderCAS;
 import ph.com.guanzongroup.cas.disb.model.Model_Disbursement_Master;
 import ph.com.guanzongroup.cas.disb.model.Model_Disbursement_Detail;
 import ph.com.guanzongroup.cas.disb.model.Model_Check_Payments;

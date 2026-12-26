@@ -10,18 +10,18 @@ import java.sql.SQLException;
 import java.text.SimpleDateFormat;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import org.guanzon.appdriver.agent.services.Transaction;
-import org.guanzon.appdriver.base.GuanzonException;
-import org.guanzon.appdriver.base.MiscUtil;
-import org.guanzon.appdriver.base.SQLUtil;
-import org.guanzon.appdriver.constant.EditMode;
-import org.guanzon.appdriver.constant.Logical;
-import org.guanzon.appdriver.iface.GValidator;
+import ph.com.guanzongroup.appdriver.agent.services.Transaction;
+import ph.com.guanzongroup.appdriver.base.GuanzonException;
+import ph.com.guanzongroup.appdriver.base.MiscUtil;
+import ph.com.guanzongroup.appdriver.base.SQLUtil;
+import ph.com.guanzongroup.appdriver.constant.EditMode;
+import ph.com.guanzongroup.appdriver.constant.Logical;
+import ph.com.guanzongroup.appdriver.iface.GValidator;
 import ph.com.guanzongroup.cas.param.controller.Branch;
 import ph.com.guanzongroup.cas.param.controller.Industry;
 import ph.com.guanzongroup.cas.param.services.ParamControllers;
 import org.json.simple.JSONObject;
-import org.rmj.cas.core.GLTransaction;
+import ph.com.guanzongroup.cas.core.GLTransaction;
 import ph.com.guanzongroup.cas.disb.model.Model_Disbursement_Detail;
 import ph.com.guanzongroup.cas.disb.model.Model_Disbursement_Master;
 import ph.com.guanzongroup.cas.fund.model.Model_Payment_Request_Master;
@@ -34,8 +34,8 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import javax.script.ScriptException;
-import org.guanzon.appdriver.agent.ShowDialogFX;
-import org.guanzon.appdriver.constant.UserRight;
+import ph.com.guanzongroup.appdriver.agent.ShowDialogFX;
+import ph.com.guanzongroup.appdriver.constant.UserRight;
 import ph.com.guanzongroup.cas.param.controller.Banks;
 import ph.com.guanzongroup.cas.porc.controller.PurchaseOrderReceiving;
 import ph.com.guanzongroup.cas.po.model.Model_PO_Master;
@@ -44,7 +44,7 @@ import ph.com.guanzongroup.cas.porc.services.PurchaseOrderReceivingControllers;
 import ph.com.guanzongroup.cas.porc.status.PurchaseOrderReceivingStatus;
 import org.json.simple.JSONArray;
 import org.json.simple.parser.ParseException;
-import org.rmj.cas.core.APTransaction;
+import ph.com.guanzongroup.cas.core.APTransaction;
 import ph.com.guanzongroup.cas.disb.model.Model_AP_Payment_Detail;
 import ph.com.guanzongroup.cas.disb.status.APPaymentAdjustmentStatus;
 import ph.com.guanzongroup.cas.fund.status.CachePayableStatus;
@@ -1110,7 +1110,9 @@ public class CheckStatusUpdate extends Transaction {
         }
 
         try {
-            return javax.xml.bind.DatatypeConverter.parseDateTime(value.toString()).getTime();
+            //JDK 11+ has no javax.xml.bind (JAXB); javax.xml.datatype reads the same XML Schema dateTime text
+            return javax.xml.datatype.DatatypeFactory.newInstance()
+                    .newXMLGregorianCalendar(value.toString()).toGregorianCalendar().getTime();
         } catch (Exception e) {
             return null;
         }

@@ -1,4 +1,4 @@
 -------------------------------------------------------------------------------
 Test set: ph.com.guanzongroup.cas.disb.services.DisbursementControllersTest
 -------------------------------------------------------------------------------
-Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.075 s -- in ph.com.guanzongroup.cas.disb.services.DisbursementControllersTest
+Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.053 s -- in ph.com.guanzongroup.cas.disb.services.DisbursementControllersTest

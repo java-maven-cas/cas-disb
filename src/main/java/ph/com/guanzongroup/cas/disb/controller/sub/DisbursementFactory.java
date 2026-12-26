@@ -1,7 +1,7 @@
 package ph.com.guanzongroup.cas.disb.controller.sub;
 
 import java.sql.SQLException;
-import org.guanzon.appdriver.base.GuanzonException;
+import ph.com.guanzongroup.appdriver.base.GuanzonException;
 import org.json.simple.JSONObject;
 import ph.com.guanzongroup.cas.disb.controller.Disbursement;
 import ph.com.guanzongroup.cas.disb.status.DisbursementStatic;
